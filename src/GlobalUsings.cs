@@ -1,0 +1,1 @@
+global using FC = Vexit.SSH.Constants.FailureCodes;
