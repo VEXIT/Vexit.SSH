@@ -4,11 +4,13 @@
  *  Author       : Vex Tatarevic
  *  Date Created : 2026-02-24 - SSH transfer service implementation
  *  Date Updated : 2026-02-25 | Vex | Added upload-to-stdin: stream a local file into a remote command's stdin (used by server restore to pipe backup tar into remote tar -xzf). Fixed download to drain stdout/stderr before ending the command so no output is lost.
+ *                 2026-05-11 | Vex | Added UploadFileScpAsync to upload a local file to a remote path via SCP.
  *
  *************************************************************/
 
 using System.Text;
 using Renci.SshNet;
+using Vexit.Common.Extensions.StringExtensions;
 using Vexit.SSH.Models;
 
 namespace Vexit.SSH.Services;
@@ -29,9 +31,8 @@ public class SshTransferService : ISshTransferService
     public async Task<SshCommandResult> DownloadStreamToFileAsync(string command, string localFilePath, CancellationToken token = default)
     {
         var client = _sshService.GetConnectedClientOrThrow();
-        // Keep shell parsing stable across Windows/Linux by normalizing line endings.
-        // RunScriptStepAsync already does this; transfer commands should behave the same.
-        var normalizedCommand = command.Replace("\r\n", "\n").Replace("\r", "\n").Trim();
+      
+        command = command.ToUnixLineEndings();
 
         var localDir = Path.GetDirectoryName(localFilePath);
         if (!string.IsNullOrWhiteSpace(localDir))
@@ -39,7 +40,7 @@ public class SshTransferService : ISshTransferService
             Directory.CreateDirectory(localDir);
         }
 
-        using var cmd = client.CreateCommand(normalizedCommand);
+        using var cmd = client.CreateCommand(command);
         var stderr = new StringBuilder();
 
         await using var fileStream = new FileStream(
@@ -65,17 +66,55 @@ public class SshTransferService : ISshTransferService
     }
 
     /// <inheritdoc/>
+    public async Task<SshCommandResult> UploadFileScpAsync(string localFilePath, string remoteFilePath, CancellationToken token = default)
+    {
+        if (!File.Exists(localFilePath))
+            return new SshCommandResult(1, string.Empty, $"Local file not found: {localFilePath}");
+
+        var sshClient = _sshService.GetConnectedClientOrThrow();
+        using var scpClient = new ScpClient(sshClient.ConnectionInfo);
+
+        try
+        {
+            await scpClient.ConnectAsync(token);
+
+            await using var fileStream = new FileStream(
+                localFilePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                StreamBufferSize,
+                useAsync: true);
+
+            // Upload is synchronous in SSH.NET — wrap in Task.Run for async surface
+            await Task.Run(() => scpClient.Upload(fileStream, remoteFilePath), token);
+
+            return new SshCommandResult(0, $"File uploaded via SCP to '{remoteFilePath}'", string.Empty);
+        }
+        catch (Exception ex)
+        {
+            return new SshCommandResult(1, string.Empty, $"SCP upload failed: {ex.Message}");
+        }
+        finally
+        {
+            if (scpClient.IsConnected)
+                scpClient.Disconnect();
+        }
+    }
+
+    /// <inheritdoc/>
     public async Task<SshCommandResult> UploadFileAsStdinAsync(string command, string localFilePath, CancellationToken token = default)
     {
         var client = _sshService.GetConnectedClientOrThrow();
-        var normalizedCommand = command.Replace("\r\n", "\n").Replace("\r", "\n").Trim();
+
+        command = command.ToUnixLineEndings();
 
         if (!File.Exists(localFilePath))
         {
             return new SshCommandResult(1, string.Empty, $"Local file not found: {localFilePath}");
         }
 
-        using var cmd = client.CreateCommand(normalizedCommand);
+        using var cmd = client.CreateCommand(command);
         var stderr = new StringBuilder();
 
         var asyncResult = cmd.BeginExecute();

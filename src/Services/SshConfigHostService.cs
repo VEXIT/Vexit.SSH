@@ -41,7 +41,7 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         var updateResult = await Task.Run(() => UpdateSshConfig(host));
         if (updateResult.IsFailure)
         {
-            return Result<SshConfigHost>.Failure(updateResult.Message, updateResult.ErrorCode);
+            return Result<SshConfigHost>.Failure(updateResult.Message, updateResult.FailureCode);
         }
 
         return Result<SshConfigHost>.Success(host);
@@ -60,7 +60,7 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         var updateResult = await Task.Run(() => UpdateSshConfig(host));
         if (updateResult.IsFailure)
         {
-            return Result<SshConfigHost>.Failure(updateResult.Message, updateResult.ErrorCode);
+            return Result<SshConfigHost>.Failure(updateResult.Message, updateResult.FailureCode);
         }
 
         return Result<SshConfigHost>.Success(host);
@@ -79,7 +79,7 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         var deleteResult = await Task.Run(() => RemoveHostFromConfigFile(hostAlias));
         if (deleteResult.IsFailure)
         {
-            return Result<bool>.Failure(deleteResult.Message, deleteResult.ErrorCode);
+            return Result<bool>.Failure(deleteResult.Message, deleteResult.FailureCode);
         }
 
         return Result<bool>.Success(true);
@@ -160,7 +160,7 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         }
         catch (Exception ex)
         {
-            return Result.Failure($"Failed to update SSH config: {ex.Message}", FC.SSH_CONFIG_WRITE_ERROR);
+            return Result.Failure(failureCode: FC.SSH_CONFIG_WRITE_ERROR, failureMessage: $"Failed to update SSH config: {ex.Message}");
         }
     }
 
@@ -172,7 +172,7 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
 
             if (!File.Exists(sshConfigPath))
             {
-                return Result.Failure($"SSH config file not found at {sshConfigPath}", FC.SSH_CONFIG_READ_ERROR);
+                return Result.Failure(failureCode: FC.SSH_CONFIG_READ_ERROR, failureMessage: $"SSH config file not found at {sshConfigPath}");
             }
 
             var configContent = File.ReadAllText(sshConfigPath);
@@ -183,7 +183,7 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         }
         catch (Exception ex)
         {
-            return Result.Failure($"Failed to remove host from SSH config: {ex.Message}", FC.SSH_CONFIG_WRITE_ERROR);
+            return Result.Failure(failureCode: FC.SSH_CONFIG_WRITE_ERROR, failureMessage: $"Failed to remove host from SSH config: {ex.Message}");
         }
     }
 

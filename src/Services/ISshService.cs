@@ -50,6 +50,40 @@ public interface ISshService
     Task<SshCommandResult> ExecuteAsync(string command, CancellationToken token = default);
 
     /// <summary>
+    /// Runs a single command on the remote host using the "stable" execution path. <br/>
+    /// This method exists for environments where SSH.NET async command execution can intermittently
+    /// fail with stream contention errors under long, command-heavy setup flows.
+    /// </summary>
+    /// <remarks>
+    /// Why this exists:
+    /// - We keep <see cref="ExecuteAsync"/> semantically true to its name and contract.
+    /// - Some infrastructure flows prioritize reliability over maximal async throughput.
+    /// - This method allows those callsites to opt-in explicitly without changing global behavior.
+    ///
+    /// Important implementation detail:
+    /// - This method is awaitable but not true async I/O.
+    /// - Under the hood it runs SSH.NET synchronous command execution (cmd.Execute)
+    ///   wrapped in Task.Run.
+    /// - That tradeoff is intentional for reliability in known-problematic flows.
+    ///
+    /// How to use it:
+    /// - Prefer <see cref="ExecuteAsync"/> by default.
+    /// - Use this method only for known-problematic paths that exhibit intermittent
+    ///   "stream is currently in use by a previous operation on the stream" failures.
+    /// - Avoid broad/global usage because synchronous execution can reduce scalability
+    ///   versus true async I/O under high parallel command load.
+    ///
+    /// Design intent:
+    /// - Be explicit at callsites about why this path is chosen.
+    /// - Avoid surprising other consumers by silently altering ExecuteAsync behavior.
+    /// </remarks>
+    /// <param name="command">Shell command to run (e.g. "ls -la").</param>
+    /// <param name="token">Cancellation token.</param>
+    /// <returns>Exit code plus captured stdout and stderr.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if not connected.</exception>
+    Task<SshCommandResult> ExecuteStableAsync(string command, CancellationToken token = default);
+
+    /// <summary>
     /// Runs a command and streams stdout/stderr to the given callbacks as data arrives. <br/>
     /// Use this for long-running or interactive-looking commands where you want to show output in real time.
     /// </summary>

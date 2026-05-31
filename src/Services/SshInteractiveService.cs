@@ -27,6 +27,14 @@ public class SshInteractiveService : ISshInteractiveService
     {
         // 80x24 is the standard legacy terminal size
         using var stream = _client.CreateShellStream("xterm", 80, 24, 800, 600, 1024);
+
+        // IMPORTANT: Do not normalize line endings here, because:
+        /* 
+          CreateShellStream method establishes an interactive terminal session, where data is sent and received in real-time, mimicking a user typing into a terminal. The remote shell expects input according to its own terminal settings. Converting \r to \n (which is what ToUnixLineEndings does) would break the protocol because:          
+          Enter key presses are handled correctly: Your code already converts ConsoleKey.Enter to "\n". On Unix-like systems, the terminal driver automatically converts the incoming line feed (\n) into the correct line-ending sequence for the system (which is just \n). 
+          Unnecessary and potentially harmful: The remote server's terminal (PTY) is responsible for interpreting line endings. Pre-converting them on the client side is redundant and could interfere with the terminal's expected input format, especially if the remote system has specific line discipline settings. 
+          The normalization is crucial for non-interactive command execution (like scripts or CreateCommand) where the entire command string is sent at once and must have the correct format. For interactive streams, trust the terminal emulation. 
+        */
         stream.WriteLine(command);
 
         var readTask = Task.Run(async () =>

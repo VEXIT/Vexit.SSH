@@ -29,8 +29,14 @@ public interface ISshTransferService
     Task<SshCommandResult> DownloadStreamToFileAsync(string command, string localFilePath, CancellationToken token = default);
 
     /// <summary>
-    /// Executes a remote command and streams a local file into the command's stdin.
+    /// Uploads a local file to a remote path via SCP. Uses the same connected SSH session.
+    /// Provides atomic writes and integrity checking compared to streaming via stdin.
     /// </summary>
+    /// <param name="localFilePath">Absolute or relative local source file path.</param>
+    /// <param name="remoteFilePath">Absolute remote destination path.</param>
+    /// <param name="token">Cancellation token.</param>
+    /// <returns>Command result with remote exit code and captured stderr.</returns>
+    Task<SshCommandResult> UploadFileScpAsync(string localFilePath, string remoteFilePath, CancellationToken token = default);
     /// <param name="command">Remote shell command that reads from stdin (e.g. tar extraction).</param>
     /// <param name="localFilePath">Absolute or relative local source file path.</param>
     /// <param name="token">Cancellation token.</param>
