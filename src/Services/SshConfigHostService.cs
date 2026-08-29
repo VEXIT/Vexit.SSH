@@ -34,14 +34,16 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         var existingHost = await GetHostAsync(host.Alias);
         if (existingHost.IsSuccess)
         {
-            return Result<SshConfigHost>.Failure($"Host '{host.Alias}' already exists", FC.SSH_HOST_ALREADY_EXISTS);
+            return Result<SshConfigHost>.Failure(
+                failureCode: FC.SSH_HOST_ALREADY_EXISTS,
+                failureMessage: $"Host '{host.Alias}' already exists");
         }
 
         // Add to config
         var updateResult = await Task.Run(() => UpdateSshConfig(host));
         if (updateResult.IsFailure)
         {
-            return Result<SshConfigHost>.Failure(updateResult.Message, updateResult.FailureCode);
+            return Failure<SshConfigHost>(updateResult);
         }
 
         return Result<SshConfigHost>.Success(host);
@@ -53,14 +55,16 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         var existingHost = await GetHostAsync(host.Alias);
         if (existingHost.IsFailure)
         {
-            return Result<SshConfigHost>.Failure($"Host '{host.Alias}' does not exist", FC.SSH_HOST_NOT_FOUND);
+            return Result<SshConfigHost>.Failure(
+                failureCode: FC.SSH_HOST_NOT_FOUND,
+                failureMessage: $"Host '{host.Alias}' does not exist");
         }
 
         // Update in config
         var updateResult = await Task.Run(() => UpdateSshConfig(host));
         if (updateResult.IsFailure)
         {
-            return Result<SshConfigHost>.Failure(updateResult.Message, updateResult.FailureCode);
+            return Failure<SshConfigHost>(updateResult);
         }
 
         return Result<SshConfigHost>.Success(host);
@@ -72,14 +76,16 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         var existingHost = await GetHostAsync(hostAlias);
         if (existingHost.IsFailure)
         {
-            return Result<bool>.Failure($"Host '{hostAlias}' does not exist", FC.SSH_HOST_NOT_FOUND);
+            return Result<bool>.Failure(
+                failureCode: FC.SSH_HOST_NOT_FOUND,
+                failureMessage: $"Host '{hostAlias}' does not exist");
         }
 
         // Remove from config
         var deleteResult = await Task.Run(() => RemoveHostFromConfigFile(hostAlias));
         if (deleteResult.IsFailure)
         {
-            return Result<bool>.Failure(deleteResult.Message, deleteResult.FailureCode);
+            return Failure<bool>(deleteResult);
         }
 
         return Result<bool>.Success(true);
@@ -93,7 +99,9 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
 
             if (!File.Exists(sshConfigPath))
             {
-                return Result<SshConfigHost>.Failure($"SSH config file not found at {sshConfigPath}", FC.SSH_CONFIG_READ_ERROR);
+                return Result<SshConfigHost>.Failure(
+                    failureCode: FC.SSH_CONFIG_READ_ERROR,
+                    failureMessage: $"SSH config file not found at {sshConfigPath}");
             }
 
             var configContent = File.ReadAllText(sshConfigPath);
@@ -101,14 +109,18 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
 
             if (hostConfig == null)
             {
-                return Result<SshConfigHost>.Failure($"Host '{hostAlias}' not found in SSH config", FC.SSH_HOST_NOT_FOUND);
+                return Result<SshConfigHost>.Failure(
+                    failureCode: FC.SSH_HOST_NOT_FOUND,
+                    failureMessage: $"Host '{hostAlias}' not found in SSH config");
             }
 
             return Result<SshConfigHost>.Success(hostConfig);
         }
         catch (Exception ex)
         {
-            return Result<SshConfigHost>.Failure($"Failed to read SSH config: {ex.Message}", FC.SSH_CONFIG_READ_ERROR);
+            return Result<SshConfigHost>.Failure(
+                failureCode: FC.SSH_CONFIG_READ_ERROR,
+                failureMessage: $"Failed to read SSH config: {ex.Message}");
         }
     }
 
@@ -120,7 +132,9 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
 
             if (!File.Exists(sshConfigPath))
             {
-                return Result<List<string>>.Failure($"SSH config file not found at {sshConfigPath}", FC.SSH_CONFIG_READ_ERROR);
+                return Result<List<string>>.Failure(
+                    failureCode: FC.SSH_CONFIG_READ_ERROR,
+                    failureMessage: $"SSH config file not found at {sshConfigPath}");
             }
 
             var configContent = File.ReadAllText(sshConfigPath);
@@ -130,7 +144,9 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         }
         catch (Exception ex)
         {
-            return Result<List<string>>.Failure($"Failed to read SSH config: {ex.Message}", FC.SSH_CONFIG_READ_ERROR);
+            return Result<List<string>>.Failure(
+                failureCode: FC.SSH_CONFIG_READ_ERROR,
+                failureMessage: $"Failed to read SSH config: {ex.Message}");
         }
     }
 
@@ -160,7 +176,9 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         }
         catch (Exception ex)
         {
-            return Result.Failure(failureCode: FC.SSH_CONFIG_WRITE_ERROR, failureMessage: $"Failed to update SSH config: {ex.Message}");
+            return Result.Failure(
+                failureCode: FC.SSH_CONFIG_WRITE_ERROR,
+                failureMessage: $"Failed to update SSH config: {ex.Message}");
         }
     }
 
@@ -172,7 +190,9 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
 
             if (!File.Exists(sshConfigPath))
             {
-                return Result.Failure(failureCode: FC.SSH_CONFIG_READ_ERROR, failureMessage: $"SSH config file not found at {sshConfigPath}");
+                return Result.Failure(
+                    failureCode: FC.SSH_CONFIG_READ_ERROR,
+                    failureMessage: $"SSH config file not found at {sshConfigPath}");
             }
 
             var configContent = File.ReadAllText(sshConfigPath);
@@ -183,7 +203,9 @@ public class SshConfigHostService : ServiceBase, ISshConfigHostService
         }
         catch (Exception ex)
         {
-            return Result.Failure(failureCode: FC.SSH_CONFIG_WRITE_ERROR, failureMessage: $"Failed to remove host from SSH config: {ex.Message}");
+            return Result.Failure(
+                failureCode: FC.SSH_CONFIG_WRITE_ERROR,
+                failureMessage: $"Failed to remove host from SSH config: {ex.Message}");
         }
     }
 

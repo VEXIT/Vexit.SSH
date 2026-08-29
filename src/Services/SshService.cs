@@ -5,6 +5,7 @@
  *  Date Created : 2025-12-17 - SSH service implementation
  *  Date Updated : 2026-01-12 | Vex | Added ExecuteStreamingAsync which take onOutput and onError callbacks to handle stdout and stderr streams.
  *                 2026-02-26 | Vex | Added ExecuteStreamingAsync overload that writes to console and doesnt take callbacks
+ *                 2026-08-16 | Vex | Connect failure returns OS message only; CLI prints the rest
  *************************************************************/
 
 using Renci.SshNet;
@@ -107,10 +108,7 @@ public class SshService : ServiceBase, ISshService, IDisposable
         }
         catch (Exception ex)
         {
-            var hostnameHint = string.IsNullOrWhiteSpace(host.IP) ? "" : $" HostName in config is '{host.IP}'.";
-            return Result.Failure(
-                failureCode: FailureCodes.SSH_CONNECTION_FAILED,
-                failureMessage: $"SSH connection to '{host.Alias}' failed: {ex.Message}.{hostnameHint} Check {SshInfo.ConfigFilePath}.");
+            return Result.Error(ex, FailureCodes.SSH_CONNECTION_FAILED);
         }
     }
 
