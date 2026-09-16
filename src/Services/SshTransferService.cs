@@ -5,6 +5,7 @@
  *  Date Created : 2026-02-24 - SSH transfer service implementation
  *  Date Updated : 2026-02-25 | Vex | Added upload-to-stdin: stream a local file into a remote command's stdin (used by server restore to pipe backup tar into remote tar -xzf). Fixed download to drain stdout/stderr before ending the command so no output is lost.
  *                 2026-05-11 | Vex | Added UploadFileScpAsync to upload a local file to a remote path via SCP.
+ *                 2026-09-07 | Vex | Switched ScpClient to IRemotePathTransformation constructor for SSH.NET 2026.0.0
  *
  *************************************************************/
 
@@ -72,7 +73,7 @@ public class SshTransferService : ISshTransferService
             return new SshCommandResult(1, string.Empty, $"Local file not found: {localFilePath}");
 
         var sshClient = _sshService.GetConnectedClientOrThrow();
-        using var scpClient = new ScpClient(sshClient.ConnectionInfo);
+        using var scpClient = new ScpClient(sshClient.ConnectionInfo, RemotePathTransformation.ShellQuote);
 
         try
         {
